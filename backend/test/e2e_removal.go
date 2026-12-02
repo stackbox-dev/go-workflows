@@ -56,16 +56,18 @@ var e2eRemovalTests = []backendTest{
 
 			register(t, ctx, w, []interface{}{wf}, nil)
 
-			err := c.StartAutoExpiration(ctx, time.Millisecond)
+			// Expiration can remove a completed workflow before result polling observes it.
+			workflowA := runWorkflow(t, ctx, c, wf)
+			result, err := client.GetWorkflowResult[bool](ctx, c, workflowA, time.Second*10)
+			require.NoError(t, err)
+			require.True(t, result)
+
+			err = c.StartAutoExpiration(ctx, time.Millisecond)
 			if errors.As(err, &backend.ErrNotSupported{}) {
 				t.Skip()
 				return
 			}
 
-			require.NoError(t, err)
-
-			workflowA := runWorkflow(t, ctx, c, wf)
-			_, err = client.GetWorkflowResult[bool](ctx, c, workflowA, time.Second*10)
 			require.NoError(t, err)
 
 			for i := 0; i < 10; i++ {
