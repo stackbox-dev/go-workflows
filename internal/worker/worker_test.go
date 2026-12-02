@@ -890,28 +890,20 @@ func TestWorker_ErrorHandling(t *testing.T) {
 		}
 
 		worker := NewWorker(mockBackend, mockTaskWorker, options)
-
-		// Create a context that will be cancelled to cause add error
 		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
 
 		task := &testTask{ID: 1, Data: "test"}
+		mockTaskWorker.On("Get", mock.Anything, mock.Anything).Return(task, nil).
+			Run(func(mock.Arguments) { cancel() }).Once()
 
-		mockTaskWorker.On("Start", ctx, mock.Anything).Return(nil)
+		// Without a dispatcher, cancellation is the only ready case when adding the task.
+		worker.pollersWg.Add(1)
+		worker.poller(ctx)
 
-		// Mock Get to return a task, but we'll cancel context before it gets processed
-		mockTaskWorker.On("Get", mock.Anything, mock.Anything).Return(task, nil).Maybe()
-		mockTaskWorker.On("Get", mock.Anything, mock.Anything).Return(nil, nil).Maybe()
-
-		err := worker.Start(ctx)
-		require.NoError(t, err)
-
-		// Cancel context immediately to cause task queue add to fail
-		cancel()
-
-		err = worker.WaitForCompletion()
-		require.NoError(t, err)
-
-		// Don't assert specific expectations since timing can vary
+		mockTaskWorker.AssertExpectations(t)
+		mockTaskWorker.AssertNotCalled(t, "Execute", mock.Anything, mock.Anything)
+		mockTaskWorker.AssertNotCalled(t, "Complete", mock.Anything, mock.Anything, mock.Anything)
 	})
 }
 
