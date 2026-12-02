@@ -4,7 +4,6 @@ import (
 	"context"
 	"log"
 	"log/slog"
-	"runtime"
 	"testing"
 	"time"
 
@@ -630,16 +629,14 @@ func Test_Executor(t *testing.T) {
 
 				task := startWorkflowTask(i.InstanceID, wf)
 
-				goRoutines := runtime.NumGoroutine()
-
 				_, err := e.ExecuteTask(context.Background(), task)
 				require.NoError(t, err)
 
-				require.Equal(t, goRoutines+1, runtime.NumGoroutine())
+				require.Equal(t, 1, e.workflow.s.RunningCoroutines())
 
 				e.Close()
 
-				require.Equal(t, goRoutines, runtime.NumGoroutine())
+				goleak.VerifyNone(t)
 			},
 		},
 		{
@@ -693,18 +690,14 @@ func Test_Executor(t *testing.T) {
 
 				task := startWorkflowTask(i.InstanceID, wf)
 
-				goRoutines := runtime.NumGoroutine()
-
 				_, err := e.ExecuteTask(context.Background(), task)
 				require.NoError(t, err)
 
-				// Expect two pending goroutines
-				require.Equal(t, goRoutines+2, runtime.NumGoroutine())
+				require.Equal(t, 2, e.workflow.s.RunningCoroutines())
 
 				e.Close()
 
-				// Expect them to be removed
-				require.Equal(t, goRoutines, runtime.NumGoroutine())
+				goleak.VerifyNone(t)
 			},
 		},
 		{
@@ -761,9 +754,8 @@ func Test_Executor(t *testing.T) {
 			hp := &testHistoryProvider{}
 			e, err := newExecutor(r, i, hp)
 			require.NoError(t, err)
+			defer e.Close()
 			tt.f(t, r, e, i, hp)
-
-			e.Close()
 		})
 	}
 }

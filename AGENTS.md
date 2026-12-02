@@ -125,7 +125,7 @@ Always test core workflow functionality after making changes:
 Run these validation steps before committing changes:
 
 1. **Full Build:** `go build -v ./...` - Must complete without errors
-2. **Short Tests:** `go test -short -timeout 120s -race -count 1 -v ./...` - Should pass (1 known non-critical test failure in tester package)
+2. **Short Tests:** `go test -short -timeout 120s -race -count 1 -v ./...` - Should pass
 3. **Linting:** `make lint` or `golangci-lint run --timeout=5m` - Should pass with no new violations
 4. **Code Formatting:** `make fmt` - Ensure code is properly formatted
 5. **Sample Execution:** At least one sample must run successfully
@@ -233,12 +233,10 @@ docker compose down
 
 ### Current Issues
 - Custom analyzer plugin has version conflicts with current golangci-lint
-- One test failure in `tester/tester_timers_test.go` (non-critical)
 - Various linter warnings present but not blocking
 
 ### Workarounds
 - Use basic linting configuration instead of full analyzer
-- Skip non-critical test failures in validation
 - Focus on core functionality tests for validation
 
 ## CI/CD Pipeline

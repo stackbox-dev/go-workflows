@@ -2,11 +2,11 @@ package sync
 
 import (
 	"errors"
-	"runtime"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"go.uber.org/goleak"
 )
 
 func Test_Coroutine_CanAccessState(t *testing.T) {
@@ -110,6 +110,8 @@ func Test_Coroutine_ContinueAndBlock(t *testing.T) {
 }
 
 func Test_Coroutine_Exit_Before_Yield(t *testing.T) {
+	defer goleak.VerifyNone(t, goleak.IgnoreCurrent())
+
 	c := NewCoroutine(Background(), func(ctx Context) error {
 		s := getCoState(ctx)
 
@@ -120,14 +122,14 @@ func Test_Coroutine_Exit_Before_Yield(t *testing.T) {
 		return nil
 	})
 
-	r := runtime.NumGoroutine()
 	c.Exit()
 
 	require.True(t, c.Finished())
-	require.Equal(t, r-1, runtime.NumGoroutine())
 }
 
 func Test_Coroutine_Exit(t *testing.T) {
+	defer goleak.VerifyNone(t, goleak.IgnoreCurrent())
+
 	c := NewCoroutine(Background(), func(ctx Context) error {
 		s := getCoState(ctx)
 
@@ -140,14 +142,14 @@ func Test_Coroutine_Exit(t *testing.T) {
 
 	c.Execute()
 
-	r := runtime.NumGoroutine()
 	c.Exit()
 
 	require.True(t, c.Finished())
-	require.Equal(t, r-1, runtime.NumGoroutine())
 }
 
 func Test_Coroutine_Exit_with_defer(t *testing.T) {
+	defer goleak.VerifyNone(t, goleak.IgnoreCurrent())
+
 	c := NewCoroutine(Background(), func(ctx Context) error {
 		s := getCoState(ctx)
 
@@ -164,12 +166,10 @@ func Test_Coroutine_Exit_with_defer(t *testing.T) {
 
 	c.Execute()
 
-	r := runtime.NumGoroutine()
 	c.Exit()
 
 	require.True(t, c.Finished())
 	require.NoError(t, c.Error())
-	require.Equal(t, r-1, runtime.NumGoroutine())
 }
 
 func Test_Coroutine_ExitIfAlreadyFinished(t *testing.T) {
