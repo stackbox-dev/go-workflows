@@ -176,6 +176,8 @@ func Test_WallClockTimer_Canceled(t *testing.T) {
 }
 
 func Test_Timers_SetsTimeModeCorrectly(t *testing.T) {
+	releaseActivity := make(chan time.Time, 1)
+	defer close(releaseActivity)
 	activity1 := func() error {
 		return nil
 	}
@@ -184,7 +186,7 @@ func Test_Timers_SetsTimeModeCorrectly(t *testing.T) {
 		tctx, cancel := workflow.WithCancel(ctx)
 
 		// This will be executed in wall-clock mode
-		workflow.ScheduleTimer(tctx, time.Millisecond*50)
+		workflow.ScheduleTimer(tctx, time.Hour)
 		workflow.ExecuteActivity[string](ctx, workflow.DefaultActivityOptions, activity1).Get(ctx)
 		cancel()
 
@@ -199,7 +201,11 @@ func Test_Timers_SetsTimeModeCorrectly(t *testing.T) {
 
 	tester := NewWorkflowTester[string](wf, WithTestTimeout(time.Second*10), WithLogger(dl.logger))
 
-	tester.OnActivity(activity1).Return("activity", nil)
+	// An instant activity can complete without ever entering wall-clock mode.
+	tester.OnActivity(activity1).WaitUntil(releaseActivity).Return("activity", nil)
+	tester.ScheduleCallback(time.Millisecond, func() {
+		releaseActivity <- time.Time{}
+	})
 
 	tester.Execute(context.Background())
 
